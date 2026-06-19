@@ -1,2 +1,291 @@
-# Auto detect text files and perform LF normalization
-* text=auto
+
+#include <iostream>
+#include <vector>
+#include <string>
+
+using namespace std;
+
+class BankAccount {
+private:
+    int accountNumber;
+    string holderName;
+    int pin;
+    double balance;
+    bool active;
+    int failedAttempts;
+
+    double dailyLimit;
+    double withdrawnToday;
+
+public:
+
+    BankAccount(int accNo, string name, int p, double initialBalance = 0)
+        : accountNumber(accNo),
+          holderName(name),
+          pin(p),
+          balance(initialBalance),
+          active(true),
+          failedAttempts(0),
+          dailyLimit(25000),
+          withdrawnToday(0) {}
+
+    int getAccountNumber() const {
+        return accountNumber;
+    }
+
+    string getName() const {
+        return holderName;
+    }
+
+    bool isActive() const {
+        return active;
+    }
+
+    bool validatePin(int enteredPin) {
+
+        if (!active) {
+            cout << "Account is blocked.\n";
+            return false;
+        }
+
+        if (enteredPin == pin) {
+            failedAttempts = 0;
+            return true;
+        }
+
+        failedAttempts++;
+        cout << "Incorrect PIN.\n";
+
+        if (failedAttempts >= 3) {
+            active = false;
+            cout << "Account blocked due to multiple failed attempts.\n";
+        }
+
+        return false;
+    }
+
+    bool deposit(double amount) {
+
+        if (!active || amount <= 0)
+            return false;
+
+        balance += amount;
+        return true;
+    }
+
+    bool withdraw(double amount) {
+
+        if (!active)
+            return false;
+
+        if (amount <= 0)
+            return false;
+
+        if (amount > balance)
+            return false;
+
+        if (withdrawnToday + amount > dailyLimit)
+            return false;
+
+        balance -= amount;
+        withdrawnToday += amount;
+
+        return true;
+    }
+
+    double getBalance() const {
+        return balance;
+    }
+};
+
+class BankSystem {
+
+private:
+    vector<BankAccount> accounts;
+
+public:
+
+    void createAccount() {
+
+        int accNo, pin;
+        string name;
+
+        cout << "\nEnter Account Number: ";
+        cin >> accNo;
+
+        cout << "Enter Name: ";
+        cin.ignore();
+        getline(cin, name);
+
+        cout << "Set PIN: ";
+        cin >> pin;
+
+        accounts.push_back(BankAccount(accNo, name, pin));
+
+        cout << "Account created successfully.\n";
+    }
+
+    BankAccount* findAccount(int accNo) {
+
+        for (auto &acc : accounts) {
+            if (acc.getAccountNumber() == accNo)
+                return &acc;
+        }
+
+        return nullptr;
+    }
+
+};
+
+class ATM {
+
+private:
+    double cashAvailable;
+    BankSystem &bank;
+
+public:
+
+    ATM(BankSystem &b, double cash = 100000)
+        : bank(b), cashAvailable(cash) {}
+
+    void loginSession() {
+
+        int accNo;
+        int pin;
+
+        cout << "\nEnter Account Number: ";
+        cin >> accNo;
+
+        BankAccount* acc = bank.findAccount(accNo);
+
+        if (acc == nullptr) {
+            cout << "Account not found.\n";
+            return;
+        }
+
+        cout << "Enter PIN: ";
+        cin >> pin;
+
+        if (!acc->validatePin(pin))
+            return;
+
+        userMenu(*acc);
+    }
+
+private:
+
+    void userMenu(BankAccount &acc) {
+
+        int choice;
+
+        do {
+
+            cout << "\n==== ATM MENU ====\n";
+            cout << "1. Check Balance\n";
+            cout << "2. Deposit\n";
+            cout << "3. Withdraw\n";
+            cout << "4. Exit\n";
+            cout << "Enter choice: ";
+
+            cin >> choice;
+
+            switch (choice) {
+
+                case 1:
+                    cout << "Balance: " << acc.getBalance() << endl;
+                    break;
+
+                case 2:
+                    deposit(acc);
+                    break;
+
+                case 3:
+                    withdraw(acc);
+                    break;
+
+                case 4:
+                    cout << "Session ended.\n";
+                    break;
+
+                default:
+                    cout << "Invalid option.\n";
+            }
+
+        } while (choice != 4);
+    }
+
+    void deposit(BankAccount &acc) {
+
+        double amount;
+
+        cout << "Enter deposit amount: ";
+        cin >> amount;
+
+        if (acc.deposit(amount)) {
+            cout << "Deposit successful.\n";
+        } else {
+            cout << "Deposit failed.\n";
+        }
+    }
+
+    void withdraw(BankAccount &acc) {
+
+        double amount;
+
+        cout << "Enter withdrawal amount: ";
+        cin >> amount;
+
+        if (amount > cashAvailable) {
+            cout << "ATM has insufficient cash.\n";
+            return;
+        }
+
+        if (acc.withdraw(amount)) {
+            cashAvailable -= amount;
+            cout << "Please collect your cash.\n";
+        } else {
+            cout << "Withdrawal failed.\n";
+        }
+    }
+};
+
+int main() {
+
+    BankSystem bank;
+    ATM atm(bank);
+
+    int choice;
+
+    do {
+
+        cout << "\n===== BANK SYSTEM =====\n";
+        cout << "1. Create Account\n";
+        cout << "2. ATM Login\n";
+        cout << "3. Exit\n";
+        cout << "Enter choice: ";
+
+        cin >> choice;
+
+        switch (choice) {
+
+            case 1:
+                bank.createAccount();
+                break;
+
+            case 2:
+                atm.loginSession();
+                break;
+
+            case 3:
+                cout << "Goodbye.\n";
+                cout<<"Have a Nice day.\n";
+                break;
+
+            default:
+                cout << "Invalid choice.\n";
+        }
+
+    } while (choice != 3);
+
+    return 0;
+}
